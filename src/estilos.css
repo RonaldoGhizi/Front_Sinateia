@@ -244,24 +244,3 @@ tr:last-child td { border-bottom: 0; }
 .texto-corrido ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .texto-corrido h2 { margin-top: 8px; }
 input[type="checkbox"] { accent-color: var(--marca); }
-
-/* Chat com IA */
-.chat { display: flex; flex-direction: column; gap: 16px; }
-.chat-exemplos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-.chat-exemplo { white-space: normal; text-align: left; justify-content: flex-start; padding: 10px 14px; line-height: 20px; }
-.chat-mensagens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
-.chat-usuario {
-  align-self: flex-end; max-width: min(640px, 90%); background: var(--marca); color: #fff;
-  padding: 10px 16px; border-radius: var(--raio) var(--raio) 4px var(--raio); white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.chat-assistente { max-width: 880px; gap: 12px; }
-.chat-passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 18px; color: var(--texto-3); }
-.chat-texto { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
-.chat-texto ul, .chat-texto ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
-.chat-texto code { background: var(--suave); padding: 0 4px; border-radius: 4px; font-size: 14px; }
-.chat-entrada { gap: 12px; }
-.chat-entrada textarea {
-  font: inherit; color: var(--texto); padding: 10px 12px; border: 1px solid var(--borda-forte); border-radius: 8px;
-  resize: vertical; min-height: 64px; width: 100%;
-}
-.chat-entrada textarea:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }

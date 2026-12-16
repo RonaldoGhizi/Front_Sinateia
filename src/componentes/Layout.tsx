@@ -3,7 +3,6 @@ import { useSessao } from "../sessao";
 
 const MENU = [
   { para: "/", rotulo: "Nova consulta", fim: true },
-  { para: "/chat", rotulo: "Pergunte ao Sinatéia (IA)", fim: false },
   { para: "/cids", rotulo: "Doenças (CID)", fim: false },
   { para: "/fontes", rotulo: "Fontes de dados", fim: false },
 ];

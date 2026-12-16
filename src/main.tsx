@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "./componentes/Layout";
 import { Cadastro } from "./paginas/Cadastro";
-import { Chat } from "./paginas/Chat";
 import { Cids } from "./paginas/Cids";
 import { Conta } from "./paginas/Conta";
 import { Entrar } from "./paginas/Entrar";
@@ -24,7 +23,6 @@ createRoot(document.getElementById("raiz")!).render(
           <Route element={<Layout />}>
             <Route index element={<NovaConsulta />} />
             <Route path="relatorio/:registro" element={<Relatorio />} />
-            <Route path="chat" element={<Chat />} />
             <Route path="cids" element={<Cids />} />
             <Route path="cids/:codigo" element={<Cids />} />
             <Route path="fontes" element={<FontesDeDados />} />
