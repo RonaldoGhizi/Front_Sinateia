@@ -320,6 +320,17 @@ export interface DadosDoPerfil {
   uf: string | null;
 }
 
+export interface MensagemChat {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface RespostaChat {
+  reply: string;
+  tools_used: string[];
+  sources: string[];
+}
+
 export class ErroApi extends Error {
   constructor(
     readonly status: number,
@@ -435,6 +446,8 @@ export const api = {
   consentimentoSaude: (aceito: boolean) => enviar<Conta>("PUT", "/conta/consentimento-saude", { aceito }),
   excluirConta: (senha: string) => enviar<void>("DELETE", "/conta", { senha }),
   enderecoExportacao: `${BASE}/conta/exportar`,
+  // Assistente de IA
+  enviarChat: (messages: MensagemChat[]) => enviar<RespostaChat>("POST", "/chat", { messages }),
   // Perfis de paciente
   perfis: (sinal?: AbortSignal) => obter<Perfil[]>("/perfis", {}, sinal),
   perfil: (id: number, sinal?: AbortSignal) => obter<Perfil>(`/perfis/${id}`, {}, sinal),

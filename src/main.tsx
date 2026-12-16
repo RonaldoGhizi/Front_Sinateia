@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "./componentes/Layout";
+import { Assistente } from "./paginas/Assistente";
 import { Cadastro } from "./paginas/Cadastro";
 import { Cids } from "./paginas/Cids";
 import { Conta } from "./paginas/Conta";
@@ -22,6 +23,7 @@ createRoot(document.getElementById("raiz")!).render(
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<NovaConsulta />} />
+            <Route path="assistente" element={<Assistente />} />
             <Route path="relatorio/:registro" element={<Relatorio />} />
             <Route path="cids" element={<Cids />} />
             <Route path="cids/:codigo" element={<Cids />} />
