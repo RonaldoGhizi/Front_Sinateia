@@ -5,7 +5,10 @@
 	encode zstd gzip
 
 	handle_path /api/* {
-		reverse_proxy {$SINATEIA_API:api:8000}
+		reverse_proxy {$SINATEIA_API:api:8000} {
+			# O chat responde aos poucos (NDJSON): repassa cada pedaço na hora.
+			flush_interval -1
+		}
 	}
 
 	handle {

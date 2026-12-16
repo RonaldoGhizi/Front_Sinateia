@@ -1,9 +1,20 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api, type Apresentacao, type CidDetalhe, type CoberturaSus, type ComponenteRename, type EstoqueSus, type Medicamento, type RecomendacaoConitec } from "../api";
+import {
+  api,
+  type Apresentacao,
+  type CidDetalhe,
+  type CoberturaSus,
+  type ComponenteRename,
+  type EstoqueSus,
+  type FarmaciasDoEstado,
+  type FornecimentoEstado,
+  type Medicamento,
+  type RecomendacaoConitec,
+} from "../api";
 import { type CampoDePreco, caminho, faixaDoTeto, idadeAtende, procedimentosDoCid, situacaoSus, tipoDeCompra, type SituacaoSus } from "../analise";
 import { Aviso, Carregando, Etiqueta, type Tom } from "../componentes/Etiqueta";
-import { componente, data, faixaDeIdade, frase, idade, nomeDaUf, numero, percentual, reais, registroAnvisa, UFS, UFS_ALC } from "../formato";
+import { componente, data, dataHora, faixaDeIdade, frase, idade, nomeDaUf, numero, percentual, reais, registroAnvisa, UFS, UFS_ALC } from "../formato";
 import { type Carga, useCarregar } from "../useCarregar";
 
 const TOM_SUS: Record<SituacaoSus["estado"], Tom> = {
@@ -142,6 +153,8 @@ export function Relatorio() {
 
       <FornecimentoPeloSus cobertura={medicamento.cobertura_sus} />
 
+      {medicamento.cobertura_sus.estado && <FarmaciasDoEstadoCartao registro={registro} estado={medicamento.cobertura_sus.estado} />}
+
       <EstoqueNoSus uf={uf} carga={cargaEstoque} />
 
       {cid && <OfertaDoSus cid={cid} carga={cargaCid} medicamento={medicamento} meses={meses} />}
@@ -245,6 +258,150 @@ const DECISOES: Record<RecomendacaoConitec["decisao"], { rotulo: string; tom: To
 };
 
 const FARMACIAS_LISTADAS = 10;
+const MUNICIPIOS_LISTADOS = 20;
+
+const TOM_SITUACAO: Record<string, Tom> = {
+  "Disponível": "ok",
+  "Novo Tratamento": "info",
+  "Atendido": "neutro",
+  "Indisponível": "perigo",
+};
+
+/** "PORTO ALEGRE" → "Porto Alegre"; "SANTANA DO LIVRAMENTO" → "Santana do Livramento". */
+function nomeProprio(texto: string): string {
+  return texto
+    .toLocaleLowerCase("pt-BR")
+    .split(" ")
+    .map((p, i) => (i > 0 && ["da", "das", "de", "do", "dos", "e"].includes(p) ? p : p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1)))
+    .join(" ");
+}
+
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+}
+
+/** Onde retirar pelas farmácias de medicamentos especiais do estado, município por município. */
+function FarmaciasDoEstadoCartao({ registro, estado }: { registro: string; estado: FornecimentoEstado }) {
+  const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [todos, setTodos] = useState(false);
+  const carga = useCarregar(aberto ? (sinal) => api.farmaciasDoEstado(registro, estado.uf, sinal) : null, [aberto, registro, estado.uf]);
+  const quem = estado.responsabilidades.map((r) => r.toLocaleLowerCase("pt-BR")).join(" e ");
+  const programas = estado.tipos
+    .map((t) => (t === "Especial" ? "programa de medicamentos especiais do estado" : t === "Especializado" ? "Componente Especializado (CEAF)" : t))
+    .join(" e ");
+  return (
+    <section className="cartao">
+      <div className="cartao-titulo">
+        <div>
+          <h2>Onde retirar pelo SUS: {nomeDaUf(estado.uf)}</h2>
+          <p className="secundario">
+            {[frase(programas), quem && `compra ${quem}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <Etiqueta tom={estado.municipios_com_disponivel > 0 ? "ok" : "alerta"}>
+          Disponível em {numero(estado.municipios_com_disponivel)} de {numero(estado.municipios_total)} municípios
+        </Etiqueta>
+      </div>
+      <p>
+        A farmácia de {numero(estado.municipios_que_entregam)} {estado.municipios_que_entregam === 1 ? "município entrega" : "municípios entrega"}{" "}
+        este medicamento; em {numero(estado.municipios_com_disponivel)} há estoque agora.
+        {estado.municipios_que_entregam < estado.municipios_total &&
+          " Nos outros municípios, a farmácia não lista este medicamento."}
+      </p>
+      <p className="secundario">Apresentações: {estado.apresentacoes.join("; ")}.</p>
+      {!aberto && (
+        <button type="button" className="botao nao-imprimir" style={{ alignSelf: "flex-start" }} onClick={() => setAberto(true)}>
+          Ver municípios
+        </button>
+      )}
+      {carga?.estado === "carregando" && <Carregando texto="Carregando os municípios…" />}
+      {carga?.estado === "erro" && <Aviso tom="alerta">{carga.mensagem}</Aviso>}
+      {carga?.estado === "pronto" && (
+        <ListaDeMunicipios dados={carga.dados} busca={busca} setBusca={setBusca} todos={todos} setTodos={setTodos} />
+      )}
+      <p className="nota">
+        Fonte: Secretaria da Saúde do {estado.uf}, dados abertos de estoque
+        {estado.atualizado_em && `, carregados em ${dataHora(estado.atualizado_em)}`}. A situação é a que o estado publica.
+      </p>
+    </section>
+  );
+}
+
+function ListaDeMunicipios({
+  dados,
+  busca,
+  setBusca,
+  todos,
+  setTodos,
+}: {
+  dados: FarmaciasDoEstado;
+  busca: string;
+  setBusca: (texto: string) => void;
+  todos: boolean;
+  setTodos: (ligado: boolean) => void;
+}) {
+  const filtro = semAcento(busca.trim());
+  const achados = filtro
+    ? dados.municipios.filter(
+        (m) => semAcento(m.municipio).includes(filtro) || m.farmacias.some((f) => semAcento(f.nome).includes(filtro)),
+      )
+    : dados.municipios;
+  const mostrados = todos || filtro ? achados : achados.slice(0, MUNICIPIOS_LISTADOS);
+  return (
+    <>
+      <div className="campo campo-compacto nao-imprimir">
+        <label htmlFor="busca-municipio">Procurar município</label>
+        <input id="busca-municipio" type="search" value={busca} placeholder="Ex.: Pelotas" onChange={(e) => setBusca(e.target.value)} />
+      </div>
+      {filtro && !achados.length && (
+        <p>
+          Nenhum município ou farmácia com “{busca.trim()}” entrega este medicamento.
+        </p>
+      )}
+      {mostrados.length > 0 && (
+        <div className="tabela-rolagem">
+          <table>
+            <thead>
+              <tr>
+                <th>Município</th>
+                <th>Farmácia</th>
+                <th>Apresentação</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mostrados.flatMap((m) =>
+                m.farmacias.flatMap((f) =>
+                  f.itens.map((item, i) => (
+                    <tr key={`${m.municipio}|${f.nome}|${item.medicamento}|${i}`}>
+                      <td>{i === 0 ? nomeProprio(m.municipio) : ""}</td>
+                      <td>{i === 0 ? f.nome : ""}</td>
+                      <td>{item.medicamento}</td>
+                      <td>
+                        <Etiqueta tom={TOM_SITUACAO[item.situacao] ?? "neutro"}>{item.situacao}</Etiqueta>
+                      </td>
+                    </tr>
+                  )),
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!todos && !filtro && achados.length > MUNICIPIOS_LISTADOS && (
+        <button type="button" className="botao texto pequeno nao-imprimir" onClick={() => setTodos(true)}>
+          Ver os {numero(achados.length)} municípios
+        </button>
+      )}
+      {dados.observacoes.map((o) => (
+        <p key={o} className="nota">
+          {o}
+        </p>
+      ))}
+    </>
+  );
+}
 
 /** Estoque nas farmácias do SUS do estado, pela BNAFAR. */
 function EstoqueNoSus({ uf, carga }: { uf: string | null; carga: Carga<EstoqueSus> | null }) {

@@ -101,6 +101,15 @@ describe("situacaoSus e caminho", () => {
     expect(caminho(m, sus).titulo).toBe("Pedir ao SUS");
   });
 
+  it("fornecido só pelas farmácias do estado leva a pedir ao SUS, com ou sem CID", () => {
+    const estado = { ...cobertura("fornece_no_estado", ["As farmácias do RS entregam."]), estado: { uf: "RS" } } as CoberturaSus;
+    for (const cid of [null, "F32.0"]) {
+      const sus = situacaoSus(medicamento({ sus: [], cobertura_sus: estado }), cid, null);
+      expect(sus).toMatchObject({ estado: "fornece", titulo: "Fornece no RS", detalhe: "As farmácias do RS entregam." });
+      expect(caminho(medicamento({}), sus).titulo).toBe("Pedir ao SUS");
+    }
+  });
+
   it("sem CID, diz que fornece e pede a doença", () => {
     expect(situacaoSus(medicamento({}), null, null).estado).toBe("sem_cid");
   });

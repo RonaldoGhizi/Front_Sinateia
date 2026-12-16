@@ -51,6 +51,9 @@ export function situacaoSus(medicamento: Medicamento, cid: string | null, meses:
       return { estado: "nao_fornece", titulo: `Não fornece para ${cid}`, detalhe: "O SUS fornece este medicamento para outras doenças: para este paciente seria uso fora do protocolo." };
     case "fornece":
       return { estado: "fornece", titulo: "Fornece", detalhe: primeira ?? cobertura.resumo };
+    case "fornece_no_estado":
+      // Programa do estado: a lista não traz CID, então vale com ou sem a doença informada.
+      return { estado: "fornece", titulo: `Fornece no ${cobertura.estado?.uf ?? "estado"}`, detalhe: primeira ?? cobertura.resumo };
     case "incorporado":
       return { estado: "incorporado", titulo: "Incorporado, ainda chegando", detalhe: primeira ?? cobertura.resumo };
     case "nao_incorporado":

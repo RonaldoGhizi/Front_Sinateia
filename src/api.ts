@@ -139,6 +139,7 @@ export type Veredito =
   | "fornece_para_o_cid"
   | "fornece_outro_cid"
   | "fornece"
+  | "fornece_no_estado"
   | "incorporado"
   | "nao_incorporado"
   | "excluido"
@@ -177,6 +178,22 @@ export interface RecomendacaoConitec {
   relatorio: string | null;
 }
 
+/** O medicamento nas farmácias de medicamentos especiais do estado (por enquanto, só o RS). */
+export interface FornecimentoEstado {
+  uf: string;
+  municipios_total: number;
+  municipios_que_entregam: number;
+  municipios_com_disponivel: number;
+  apresentacoes: string[];
+  /** "Especializado" (CEAF) e/ou "Especial" (programa do estado). */
+  tipos: string[];
+  /** Quem compra: "Estadual" e/ou "Federal". */
+  responsabilidades: string[];
+  situacoes: Record<string, number>;
+  atualizado_em: string | null;
+  fontes: string[];
+}
+
 export interface CoberturaSus {
   veredito: Veredito;
   resumo: string;
@@ -186,6 +203,7 @@ export interface CoberturaSus {
   fontes_consultadas: string[];
   fontes_ausentes: string[];
   observacoes: string[];
+  estado?: FornecimentoEstado | null;
 }
 
 export interface Medicamento extends Registro {
@@ -219,6 +237,28 @@ export interface EstoqueSus {
   uf: string;
   codigos: EstoqueDoCodigo[];
   codigos_nao_consultados: string[];
+  observacoes: string[];
+}
+
+export interface ItemDoMunicipio {
+  medicamento: string;
+  situacao: string;
+  tipo: string | null;
+  responsabilidade: string | null;
+}
+
+export interface MunicipioComMedicamento {
+  municipio: string;
+  /** A melhor situação entre as apresentações. */
+  situacao: string;
+  farmacias: { nome: string; itens: ItemDoMunicipio[] }[];
+}
+
+export interface FarmaciasDoEstado {
+  uf: string;
+  municipios_total: number;
+  municipios: MunicipioComMedicamento[];
+  atualizado_em: string | null;
   observacoes: string[];
 }
 
@@ -377,6 +417,8 @@ export const api = {
     ),
   estoqueSus: (registro: string, uf: string, sinal?: AbortSignal) =>
     obter<EstoqueSus>(`/medicamentos/${encodeURIComponent(registro)}/estoque-sus`, { uf }, sinal),
+  farmaciasDoEstado: (registro: string, uf: string, sinal?: AbortSignal) =>
+    obter<FarmaciasDoEstado>(`/medicamentos/${encodeURIComponent(registro)}/farmacias-estado`, { uf }, sinal),
   buscarCids: (q: string, sinal?: AbortSignal) => obter<Cid[]>("/cids", { q, limite: 20 }, sinal),
   obterCid: (codigo: string, sinal?: AbortSignal) =>
     obter<CidDetalhe>(`/cids/${encodeURIComponent(codigo)}`, { limite_registros: 10 }, sinal),
@@ -405,3 +447,63 @@ export const api = {
     enviar<Perfil>("POST", `/perfis/${id}/medicamentos`, dados),
   removerMedicamento: (id: number, medicamento: number) => enviar<Perfil>("DELETE", `/perfis/${id}/medicamentos/${medicamento}`),
 };
+
+// --- Chat com IA (POST /chat) ------------------------------------------------------------
+
+export interface MensagemChat {
+  papel: "usuario" | "assistente";
+  texto: string;
+}
+
+export interface FonteCitada {
+  fonte: string;
+  titulo: string;
+  atualizada_em: string | null;
+}
+
+/** Um evento da resposta do chat, que chega aos poucos (NDJSON). */
+export type EventoChat =
+  | { tipo: "ferramenta"; nome: string; rotulo: string }
+  | { tipo: "texto"; texto: string }
+  | { tipo: "fim"; fontes: FonteCitada[] }
+  | { tipo: "erro"; mensagem: string };
+
+export interface SituacaoChat {
+  disponivel: boolean;
+  modelo: string | null;
+}
+
+export const situacaoChat = (sinal?: AbortSignal) => obter<SituacaoChat>("/chat", {}, sinal);
+
+/** Manda a conversa e chama `aoEvento` para cada evento, enquanto a resposta é escrita. */
+export async function perguntarAoChat(
+  mensagens: MensagemChat[],
+  aoEvento: (evento: EventoChat) => void,
+  sinal?: AbortSignal,
+): Promise<void> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${BASE}/chat`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/x-ndjson", "Content-Type": "application/json" },
+      body: JSON.stringify({ mensagens }),
+      signal: sinal,
+    });
+  } catch (erro) {
+    if (erro instanceof DOMException && erro.name === "AbortError") throw erro;
+    throw new ErroApi(0, "Não foi possível falar com a API. Confira se o uvicorn está rodando na porta 8000.");
+  }
+  if (!resposta.ok || !resposta.body) throw new ErroApi(resposta.status, await mensagemDeErro(resposta));
+  const leitor = resposta.body.pipeThrough(new TextDecoderStream()).getReader();
+  let resto = "";
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) break;
+    resto += value;
+    const linhas = resto.split("\n");
+    resto = linhas.pop() ?? "";
+    for (const linha of linhas) if (linha.trim()) aoEvento(JSON.parse(linha) as EventoChat);
+  }
+  if (resto.trim()) aoEvento(JSON.parse(resto) as EventoChat);
+}

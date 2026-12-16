@@ -18,6 +18,8 @@ const DESCRICAO: Record<string, { nome: string; uso: string; unidade: string; co
   orphanet: { nome: "Orphanet", uso: "Doenças raras com o CID-10 (CC BY 4.0)", unidade: "doenças", comando: "carregar orphanet" },
   wikidata_indicacoes: { nome: "Wikidata", uso: "Remédios usados para cada doença (CC0)", unidade: "indicações", comando: "carregar wikidata" },
   chembl_indicacoes: { nome: "ChEMBL", uso: "Indicações aprovadas e em estudo clínico (CC BY-SA 3.0)", unidade: "indicações", comando: "carregar chembl" },
+  rs_estoque_estadual: { nome: "RS · farmácias (estadual)", uso: "Onde retirar no RS: estoque dos medicamentos que o estado compra", unidade: "linhas", comando: "atualizar rs_estoque" },
+  rs_estoque_federal: { nome: "RS · farmácias (federal)", uso: "Onde retirar no RS: estoque dos medicamentos que o Ministério compra", unidade: "linhas", comando: "atualizar rs_estoque" },
 };
 
 const ESPERADAS = Object.keys(DESCRICAO);
