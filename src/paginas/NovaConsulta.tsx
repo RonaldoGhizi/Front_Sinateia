@@ -16,13 +16,14 @@ const textoDoCid = (c: Cid) => `${c.codigo} · ${c.nome ?? ""}`;
 export function NovaConsulta() {
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
+  const medicamentoInicial = parametros.get("medicamento") ?? parametros.get("q") ?? "";
   const cidInicial = parametros.get("cid");
   const [medicamento, setMedicamento] = useState<Registro | null>(null);
   const [cid, setCid] = useState<Cid | null>(cidInicial ? { codigo: cidInicial, nome: parametros.get("cid_nome") } : null);
   const [uf, setUf] = useState(parametros.get("uf") ?? "");
   const [anos, setAnos] = useState("");
   const [meses, setMeses] = useState("");
-  const [tipo, setTipo] = useState<TipoDeCompra>("judicial");
+  const [tipo, setTipo] = useState<TipoDeCompra>(parametros.get("tipo") ? tipoDeCompra(parametros.get("tipo")).valor : "judicial");
   const [alc, setAlc] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const consultas = lerConsultas();
@@ -111,6 +112,7 @@ export function NovaConsulta() {
             chave={(r) => r.numero_registro}
             texto={textoDoRegistro}
             escolhido={medicamento}
+            valorInicial={medicamentoInicial}
             aoEscolher={(r) => {
               setMedicamento(r);
               setErro(null);

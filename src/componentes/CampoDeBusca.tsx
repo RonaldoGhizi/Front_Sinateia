@@ -12,14 +12,15 @@ interface Props<T> {
   item: (item: T) => ReactNode;
   escolhido: T | null;
   aoEscolher: (item: T | null) => void;
+  valorInicial?: string;
 }
 
 /** Campo com sugestões da API enquanto a pessoa digita (combobox). */
-export function CampoDeBusca<T>({ rotulo, dica, placeholder, minimo, buscar, chave, texto, item, escolhido, aoEscolher }: Props<T>) {
+export function CampoDeBusca<T>({ rotulo, dica, placeholder, minimo, buscar, chave, texto, item, escolhido, aoEscolher, valorInicial = "" }: Props<T>) {
   const id = useId();
-  const [termo, setTermo] = useState(escolhido ? texto(escolhido) : "");
+  const [termo, setTermo] = useState(escolhido ? texto(escolhido) : valorInicial);
   const [opcoes, setOpcoes] = useState<T[]>([]);
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(!escolhido && valorInicial.trim().length >= minimo);
   const [ativo, setAtivo] = useState(-1);
   const [aviso, setAviso] = useState<string | null>(null);
   const ultimoEscolhido = useRef(escolhido);
